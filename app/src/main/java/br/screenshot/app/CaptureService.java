@@ -184,6 +184,7 @@ public class CaptureService extends Service {
 
     private void setup(int code, Intent data) {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        Prefs.migrate(this);
         ht = new HandlerThread("shot-bg");
         ht.start();
         bg = new Handler(ht.getLooper());
@@ -291,7 +292,7 @@ public class CaptureService extends Service {
                             startX = btnLp.x;
                             startY = btnLp.y;
                             moved = false;
-                            main.postDelayed(longPress, 800);
+                            main.postDelayed(longPress, 1000);
                             return true;
                         case MotionEvent.ACTION_MOVE:
                             float mx = e.getRawX() - downX, my = e.getRawY() - downY;
@@ -308,6 +309,9 @@ public class CaptureService extends Service {
                         case MotionEvent.ACTION_UP:
                             main.removeCallbacks(longPress);
                             if (!moved) requestCapture();
+                            return true;
+                        case MotionEvent.ACTION_CANCEL:
+                            main.removeCallbacks(longPress);
                             return true;
                         default:
                             return true;
@@ -332,13 +336,22 @@ public class CaptureService extends Service {
         main.post(() -> capture(true));
     }
 
+    private long busyAt;
+
     private void capture(boolean force) {
-        if (busy || vd == null) return;
+        if (vd == null) return;
+        if (busy) {
+            // trava de segurança: se ficou "ocupado" sem seletor aberto, libera
+            if (sel == null && System.currentTimeMillis() - busyAt > 4000) busy = false;
+            else return;
+        }
         busy = true;
+        busyAt = System.currentTimeMillis();
         forceSelect = force;
         final FloatButtonView b = btn;
         if (b != null) b.setVisibility(View.INVISIBLE); // não aparecer na imagem
         main.postDelayed(() -> {
+          try {
             Bitmap bmp = grab();
             if (b != null && b == btn) b.setVisibility(View.VISIBLE);
             if (bmp == null) {
@@ -360,6 +373,11 @@ public class CaptureService extends Service {
                 saveAsync(bmp);
                 busy = false;
             }
+          } catch (Exception e) {
+            busy = false;
+            if (b != null && b == btn) b.setVisibility(View.VISIBLE);
+            toast("Erro ao capturar: " + e);
+          }
         }, b != null ? 250 : 30);
     }
 
@@ -393,9 +411,7 @@ public class CaptureService extends Service {
                     w, h,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = 0;

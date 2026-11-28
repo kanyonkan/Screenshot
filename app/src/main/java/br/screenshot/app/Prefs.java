@@ -30,6 +30,14 @@ final class Prefs {
         sp(c).edit().putString("area_" + orient, a[0] + "," + a[1] + "," + a[2] + "," + a[3]).apply();
     }
 
+    /** Descarta áreas salvas por versões antigas (podiam estar incorretas). */
+    static void migrate(Context c) {
+        SharedPreferences s = sp(c);
+        if (s.getInt("ver", 0) < 3) {
+            s.edit().remove("area_p").remove("area_l").putInt("ver", 3).apply();
+        }
+    }
+
     static void clearAreas(Context c) {
         sp(c).edit().remove("area_p").remove("area_l").apply();
     }
