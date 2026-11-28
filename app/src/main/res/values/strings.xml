@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screenshot</string>
+    <string name="acc_desc">Usado somente para detectar o botão de volume+ e tirar o screenshot. Não lê o conteúdo da tela.</string>
+</resources>

@@ -1,0 +1,4 @@
+Projeto Screenshot (Android)
+1. Crie um repositório no GitHub chamado Screenshot e envie TODOS estes arquivos (incluindo a pasta .github).
+2. Aba Actions > "Build APK" > aguarde ficar verde (ou Run workflow).
+3. Baixe o artefato "Screenshot-APK" (contém Screenshot.apk) e instale.
