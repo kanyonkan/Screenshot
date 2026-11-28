@@ -109,9 +109,14 @@ public class MainActivity extends Activity {
         rg.setOnCheckedChangeListener((g, id) -> Prefs.setAreaMode(this, id == rbArea.getId()));
         root.addView(rg);
 
-        addButton(root, "Redefinir área salva", v -> {
-            Prefs.clearAreas(this);
-            Toast.makeText(this, "No próximo toque você define a área de novo", Toast.LENGTH_LONG).show();
+        addButton(root, "Definir / ajustar área agora", v -> {
+            CaptureService s = CaptureService.instance;
+            if (s == null) {
+                Toast.makeText(this, "Toque em Iniciar primeiro", Toast.LENGTH_LONG).show();
+                return;
+            }
+            moveTaskToBack(true);
+            v.postDelayed(s::redefineArea, 700);
         });
 
         CheckBox cbFloat = new CheckBox(this);
@@ -136,8 +141,9 @@ public class MainActivity extends Activity {
         info.setText("As imagens são salvas na pasta \"Screenshot\" do armazenamento principal.\n\n"
                 + "Ao iniciar, o Android pede permissão para gravar a tela: escolha \"Tela inteira\" "
                 + "(Android 14 ou superior) e toque em Iniciar agora.\n\n"
-                + "No modo área, você arrasta o dedo só na primeira captura; depois cada toque captura "
-                + "sempre a mesma área. Para mudar a área: toque longo no botão flutuante ou \"Redefinir área salva\".\n\n"
+                + "No modo área, o primeiro toque abre a marcação: arraste o dedo, ajuste pelos cantos e bordas "
+                + "e toque em OK. Depois disso, cada toque captura sempre essa área. Para mudar: toque longo no "
+                + "botão flutuante, \"Definir área\" na notificação ou o botão \"Definir / ajustar área agora\".\n\n"
                 + "Com a captura ativa e o volume+ habilitado, esse botão deixa de aumentar o volume.");
         info.setTextSize(13);
         info.setPadding(0, dp(16), 0, 0);

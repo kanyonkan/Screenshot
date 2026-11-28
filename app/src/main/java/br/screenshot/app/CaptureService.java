@@ -49,6 +49,7 @@ public class CaptureService extends Service {
 
     static final String ACTION_CAPTURE = "br.screenshot.app.CAPTURE";
     static final String ACTION_STOP = "br.screenshot.app.STOP";
+    static final String ACTION_REDEFINE = "br.screenshot.app.REDEFINE";
     private static final String CHANNEL = "screenshot";
     private static final int NOTIF_ID = 1;
 
@@ -102,6 +103,10 @@ public class CaptureService extends Service {
                 requestCapture();
                 return START_NOT_STICKY;
             }
+            if (ACTION_REDEFINE.equals(a)) {
+                redefineArea();
+                return START_NOT_STICKY;
+            }
         }
         if (projection != null) return START_NOT_STICKY;
 
@@ -142,7 +147,10 @@ public class CaptureService extends Service {
         PendingIntent stopPi = PendingIntent.getService(this, 2,
                 new Intent(this, CaptureService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent openPi = PendingIntent.getActivity(this, 3,
+        PendingIntent redefPi = PendingIntent.getService(this, 4,
+                new Intent(this, CaptureService.class).setAction(ACTION_REDEFINE),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent openPi =PendingIntent.getActivity(this, 3,
                 new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
@@ -152,6 +160,8 @@ public class CaptureService extends Service {
                 .setContentText("Toque em Capturar ou use o botão flutuante / volume+")
                 .setContentIntent(openPi)
                 .setOngoing(true)
+                .addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(this, android.R.drawable.ic_menu_crop), "Definir área", redefPi).build())
                 .addAction(new Notification.Action.Builder(
                         Icon.createWithResource(this, android.R.drawable.ic_menu_camera), "Capturar", capPi).build())
                 .addAction(new Notification.Action.Builder(
@@ -377,12 +387,14 @@ public class CaptureService extends Service {
 
     private void showSelector(Bitmap bmp) {
         try {
-            SelectionView v = new SelectionView(this, bmp, r -> finishSelection(bmp, r));
+            float[] init = Prefs.getArea(this, bmp.getWidth() > bmp.getHeight() ? "l" : "p");
+            SelectionView v = new SelectionView(this, bmp, init, r -> finishSelection(bmp, r));
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     w, h,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
@@ -411,7 +423,8 @@ public class CaptureService extends Service {
             float bw = bmp.getWidth(), bh = bmp.getHeight();
             float[] a = new float[]{r.left / bw, r.top / bh, r.right / bw, r.bottom / bh};
             Prefs.setArea(this, bw > bh ? "l" : "p", a);
-            cropAndSave(bmp, a);
+            bmp.recycle();
+            toast("Área definida. Agora cada toque captura essa área.");
         } else {
             bmp.recycle();
         }
