@@ -9,6 +9,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.graphics.PixelFormat;
+import android.view.Gravity;
+import android.view.WindowManager;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
@@ -27,7 +32,68 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIF = 102;
 
     private TextView status;
+    private TextView diag;
     private Button btnStart;
+
+    private void testOverlay() {
+        try {
+            WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            final FloatButtonView tv = new FloatButtonView(this);
+            int size = dp(52);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.x = dp(8);
+            lp.y = dp(200);
+            tv.setOnClickListener(x -> Toast.makeText(this, "Toque no botão funcionou ✔", Toast.LENGTH_SHORT).show());
+            wm.addView(tv, lp);
+            Diag.log(this, "TESTE botão flutuante: exibido OK");
+            Toast.makeText(this, "Botão de teste no canto esquerdo por 6 s. Toque nele.", Toast.LENGTH_LONG).show();
+            tv.postDelayed(() -> {
+                try { wm.removeView(tv); } catch (Exception ignored) { }
+            }, 6000);
+        } catch (Exception e) {
+            Diag.log(this, "TESTE botão flutuante: ERRO " + Diag.stack(e));
+        }
+        showLog();
+    }
+
+    private void testWrite() {
+        try {
+            File dir = new File(Environment.getExternalStorageDirectory(), "Screenshot");
+            if (!dir.exists() && !dir.mkdirs()) throw new Exception("não consegui criar " + dir);
+            File f = new File(dir, "teste.txt");
+            try (FileOutputStream os = new FileOutputStream(f)) {
+                os.write("ok".getBytes());
+            }
+            f.delete();
+            Diag.log(this, "TESTE gravação: OK em " + dir);
+        } catch (Exception e) {
+            Diag.log(this, "TESTE gravação: ERRO " + e);
+        }
+        showLog();
+    }
+
+    private void testCapture() {
+        CaptureService s = CaptureService.instance;
+        if (s == null) {
+            Diag.log(this, "TESTE captura: serviço parado (toque em Iniciar)");
+            showLog();
+            return;
+        }
+        Diag.log(this, "TESTE captura: disparada");
+        moveTaskToBack(true);
+        btnStart.postDelayed(s::requestCapture, 700);
+    }
+
+    private void showLog() {
+        if (diag == null) return;
+        diag.setText("Versão 1.4 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
+                + "\n\n" + Diag.get(this));
+    }
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
@@ -149,6 +215,24 @@ public class MainActivity extends Activity {
         info.setPadding(0, dp(16), 0, 0);
         root.addView(info);
 
+        TextView diagTitle = new TextView(this);
+        diagTitle.setText("Diagnóstico");
+        diagTitle.setTextSize(18);
+        diagTitle.setPadding(0, dp(24), 0, dp(8));
+        root.addView(diagTitle);
+        addButton(root, "Testar botão flutuante (6 s)", v -> testOverlay());
+        addButton(root, "Testar gravação na pasta Screenshot", v -> testWrite());
+        addButton(root, "Testar captura agora", v -> testCapture());
+        addButton(root, "Atualizar relatório", v -> showLog());
+        addButton(root, "Limpar relatório", v -> {
+            Diag.clear(this);
+            showLog();
+        });
+        diag = new TextView(this);
+        diag.setTextSize(11);
+        diag.setTextIsSelectable(true);
+        root.addView(diag);
+
         setContentView(sv);
 
         if (Build.VERSION.SDK_INT >= 33
@@ -216,6 +300,7 @@ public class MainActivity extends Activity {
                         + mark(hasAccessibility()) + " Volume+ (Acessibilidade)\n"
                         + mark(active) + " Captura ativa");
         btnStart.setText(active ? "Parar" : "Iniciar");
+        showLog();
     }
 
     private String mark(boolean ok) {

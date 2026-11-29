@@ -110,22 +110,34 @@ public class CaptureService extends Service {
         }
         if (projection != null) return START_NOT_STICKY;
 
-        startForegroundCompat();
+        Diag.log(this, "serviço: iniciando");
+        try {
+            startForegroundCompat();
+            Diag.log(this, "serviço: notificação/foreground OK");
+        } catch (Exception e) {
+            Diag.log(this, "ERRO no foreground: " + Diag.stack(e));
+            toast("Erro ao iniciar o serviço (veja o relatório no app)");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
 
         int code = intent == null ? 0 : intent.getIntExtra("code", 0);
         Intent data = intent == null ? null : getProjectionData(intent);
         if (data == null) {
+            Diag.log(this, "ERRO: permissão de gravação sem dados");
             stopSelf();
             return START_NOT_STICKY;
         }
         try {
             setup(code, data);
         } catch (Exception e) {
+            Diag.log(this, "ERRO na projeção: " + Diag.stack(e));
             toast("Erro ao iniciar captura: " + e.getMessage());
             stopSelf();
             return START_NOT_STICKY;
         }
         instance = this;
+        Diag.log(this, "serviço: projeção OK, ativo");
         refresh();
         toast("Captura ativa");
         return START_NOT_STICKY;
@@ -319,7 +331,9 @@ public class CaptureService extends Service {
                 }
             });
             wm.addView(btn, btnLp);
+            Diag.log(this, "botão flutuante: adicionado");
         } catch (Exception e) {
+            Diag.log(this, "ERRO botão flutuante: " + Diag.stack(e));
             btn = null;
             toast("Não foi possível mostrar o botão flutuante (permissão de sobreposição?)");
         }
@@ -376,6 +390,7 @@ public class CaptureService extends Service {
           } catch (Exception e) {
             busy = false;
             if (b != null && b == btn) b.setVisibility(View.VISIBLE);
+            Diag.log(this, "ERRO ao capturar: " + Diag.stack(e));
             toast("Erro ao capturar: " + e);
           }
         }, b != null ? 250 : 30);
