@@ -163,7 +163,7 @@ public class CaptureService extends Service {
                 new Intent(this, CaptureService.class).setAction(ACTION_REDEFINE),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent openPi =PendingIntent.getActivity(this, 3,
-                new Intent(this, MainActivity.class),
+                new Intent(this, ScreenshotActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         Notification n = new Notification.Builder(this, CHANNEL)
@@ -488,14 +488,14 @@ public class CaptureService extends Service {
     private void save(Bitmap bmp) {
         String name = "Screenshot_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".png";
         try {
-            File dir = new File(Environment.getExternalStorageDirectory(), "Screenshot");
+            File dir = new File(Environment.getExternalStorageDirectory(), "ScreenRecord/Screenshot");
             if (!dir.exists() && !dir.mkdirs()) throw new Exception("mkdirs");
             File f = new File(dir, name);
             try (FileOutputStream os = new FileOutputStream(f)) {
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
             }
             MediaScannerConnection.scanFile(this, new String[]{f.getAbsolutePath()}, new String[]{"image/png"}, null);
-            toast("Salvo em Screenshot/" + name);
+            toast("Salvo em ScreenRecord/Screenshot/" + name);
         } catch (Exception e) {
             // Sem acesso total aos arquivos: salva em Pictures/Screenshot via MediaStore
             try {
@@ -504,14 +504,14 @@ public class CaptureService extends Service {
                 cv.put(MediaStore.Images.Media.DISPLAY_NAME, name);
                 cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
                 if (Build.VERSION.SDK_INT >= 29) {
-                    cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshot");
+                    cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ScreenRecord/Screenshot");
                 }
                 Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
                 if (uri == null) throw new Exception("uri");
                 try (OutputStream os = cr.openOutputStream(uri)) {
                     bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
                 }
-                toast("Sem acesso a todos os arquivos: salvo em Pictures/Screenshot");
+                toast("Sem acesso a todos os arquivos: salvo em Pictures/ScreenRecord/Screenshot");
             } catch (Exception e2) {
                 toast("Erro ao salvar: " + e2.getMessage());
             }

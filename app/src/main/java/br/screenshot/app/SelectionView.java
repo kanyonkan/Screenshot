@@ -88,7 +88,7 @@ class SelectionView extends View {
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
-        c.drawBitmap(bmp, null, new RectF(0, 0, w, h), null);
+        if (bmp != null) c.drawBitmap(bmp, null, new RectF(0, 0, w, h), null);
 
         if (rect == null) {
             c.drawRect(0, 0, w, h, dim);
@@ -202,12 +202,15 @@ class SelectionView extends View {
                         if (p == 2 && cancelBtn.contains(x, y)) {
                             listener.onResult(null);
                         } else if (p == 1 && okBtn.contains(x, y) && rect != null) {
-                            float kx = bmp.getWidth() / (float) W;
-                            float ky = bmp.getHeight() / (float) H;
+                            // bmp == null (gravação): devolve coordenadas da própria view
+                            int bw = bmp == null ? W : bmp.getWidth();
+                            int bh = bmp == null ? H : bmp.getHeight();
+                            float kx = bw / (float) W;
+                            float ky = bh / (float) H;
                             int l = Math.max(0, Math.round(rect.left * kx));
                             int t = Math.max(0, Math.round(rect.top * ky));
-                            int r = Math.min(bmp.getWidth(), Math.round(rect.right * kx));
-                            int b = Math.min(bmp.getHeight(), Math.round(rect.bottom * ky));
+                            int r = Math.min(bw, Math.round(rect.right * kx));
+                            int b = Math.min(bh, Math.round(rect.bottom * ky));
                             if (r - l >= 2 && b - t >= 2) listener.onResult(new Rect(l, t, r, b));
                         }
                     }

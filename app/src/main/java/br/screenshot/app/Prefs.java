@@ -42,6 +42,20 @@ final class Prefs {
         sp(c).edit().remove("area_p").remove("area_l").apply();
     }
 
+    // ---- Gravação de tela ----
+    static boolean recAreaMode(Context c) { return sp(c).getBoolean("rec_area", false); }
+    static void setRecAreaMode(Context c, boolean v) { sp(c).edit().putBoolean("rec_area", v).apply(); }
+
+    /** 0 = sem áudio, 1 = áudio interno, 2 = microfone, 3 = interno + microfone. */
+    static int recAudioMode(Context c) { return sp(c).getInt("rec_audio_mode", 1); }
+    static void setRecAudioMode(Context c, int v) { sp(c).edit().putInt("rec_audio_mode", v).apply(); }
+
+    /** Volume em porcentagem (0 a 200) do áudio interno e do microfone. */
+    static int recVolInt(Context c) { return sp(c).getInt("rec_vol_int", 100); }
+    static void setRecVolInt(Context c, int v) { sp(c).edit().putInt("rec_vol_int", v).apply(); }
+    static int recVolMic(Context c) { return sp(c).getInt("rec_vol_mic", 100); }
+    static void setRecVolMic(Context c, int v) { sp(c).edit().putInt("rec_vol_mic", v).apply(); }
+
     static boolean floatBtn(Context c) { return sp(c).getBoolean("float", true); }
     static void setFloatBtn(Context c, boolean v) { sp(c).edit().putBoolean("float", v).apply(); }
 
