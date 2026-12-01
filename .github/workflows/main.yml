@@ -23,7 +23,7 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Renomear APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk ScreenshotRecord.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk ScreenRecord.apk
 
       - uses: actions/upload-artifact@v4
         with:
