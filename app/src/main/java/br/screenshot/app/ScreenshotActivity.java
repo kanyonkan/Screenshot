@@ -91,7 +91,7 @@ public class ScreenshotActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.8 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
+        diag.setText("Versão 2.9 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
                 + "\n\n" + Diag.get(this));
     }
 
@@ -222,24 +222,6 @@ public class ScreenshotActivity extends Activity {
         info.setTextSize(13);
         info.setPadding(0, dp(16), 0, 0);
         root.addView(info);
-
-        TextView diagTitle = new TextView(this);
-        diagTitle.setText("Diagnóstico");
-        diagTitle.setTextSize(18);
-        diagTitle.setPadding(0, dp(24), 0, dp(8));
-        root.addView(diagTitle);
-        addButton(root, "Testar botão flutuante (6 s)", v -> testOverlay());
-        addButton(root, "Testar gravação na pasta Screenshot", v -> testWrite());
-        addButton(root, "Testar captura agora", v -> testCapture());
-        addButton(root, "Atualizar relatório", v -> showLog());
-        addButton(root, "Limpar relatório", v -> {
-            Diag.clear(this);
-            showLog();
-        });
-        diag = new TextView(this);
-        diag.setTextSize(11);
-        diag.setTextIsSelectable(true);
-        root.addView(diag);
 
         setContentView(sv);
 

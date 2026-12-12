@@ -202,22 +202,6 @@ public class RecordActivity extends Activity {
         info.setPadding(0, dp(16), 0, 0);
         root.addView(info);
 
-        TextView diagTitle = new TextView(this);
-        diagTitle.setText("Diagnóstico");
-        diagTitle.setTextSize(18);
-        diagTitle.setPadding(0, dp(24), 0, dp(8));
-        root.addView(diagTitle);
-        addButton(root, "Testar gravação na pasta Record", v -> testWrite());
-        addButton(root, "Atualizar relatório", v -> showLog());
-        addButton(root, "Limpar relatório", v -> {
-            Diag.clear(this);
-            showLog();
-        });
-        diag = new TextView(this);
-        diag.setTextSize(11);
-        diag.setTextIsSelectable(true);
-        root.addView(diag);
-
         setContentView(sv);
     }
 
@@ -284,7 +268,7 @@ public class RecordActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.8 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
+        diag.setText("Versão 2.9 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
                 + "\n\n" + Diag.get(this));
     }
 
