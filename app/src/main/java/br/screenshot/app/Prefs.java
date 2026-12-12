@@ -26,6 +26,10 @@ final class Prefs {
         }
     }
 
+    static void clearArea(Context c, String orient) {
+        sp(c).edit().remove("area_" + orient).apply();
+    }
+
     static void setArea(Context c, String orient, float[] a) {
         sp(c).edit().putString("area_" + orient, a[0] + "," + a[1] + "," + a[2] + "," + a[3]).apply();
     }

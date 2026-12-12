@@ -192,6 +192,7 @@ public class RecordActivity extends Activity {
                 + "Se preferir o botão flutuante vermelho: toque nele para gravar e de novo (quadrado) para parar. "
                 + "Arraste-o até \"Remover\" para encerrar tudo. Ele pode aparecer no vídeo; "
                 + "para isso não acontecer, use o volume+ sem botão. Também dá para usar Gravar/Parar na notificação.\n\n"
+                + "Na tela de marcação há três botões: Cancelar (vermelho), Limpar área (amarelo, apaga a área salva e deixa marcar outra) e OK (verde).\n\n"
                 + "A marcação da área funciona com a sobreposição permitida (passo 1) ou, sem ela, com a Acessibilidade ativa (passo 5). "
                 + "Para mudar a área depois: toque longo no botão, \"Definir área\" na notificação ou o botão acima.\n\n"
                 + "Áudio interno grava o som que o celular toca (vídeos, músicas, jogos); alguns apps bloqueiam essa "
@@ -283,7 +284,7 @@ public class RecordActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.7 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
+        diag.setText("Versão 2.8 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
                 + "\n\n" + Diag.get(this));
     }
 

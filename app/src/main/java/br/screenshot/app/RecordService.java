@@ -497,6 +497,11 @@ public class RecordService extends Service {
             dpi = s[2];
             float[] init = Prefs.getArea(this, areaKey(w, h));
             SelectionView v = new SelectionView(this, null, init, this::finishSelection);
+            final String ak = areaKey(w, h);
+            v.setOnClear(() -> {
+                Prefs.clearArea(this, ak);
+                toast("Área limpa. Marque outra e toque em OK, ou Cancelar.");
+            });
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     w, h,
                     Overlay.type(this),

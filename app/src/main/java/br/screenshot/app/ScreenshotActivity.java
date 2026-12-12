@@ -91,7 +91,7 @@ public class ScreenshotActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.7 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
+        diag.setText("Versão 2.8 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
                 + "\n\n" + Diag.get(this));
     }
 
@@ -217,6 +217,7 @@ public class ScreenshotActivity extends Activity {
                 + "Se preferir o botão flutuante azul: cada toque nele captura. Ele some da imagem salva. "
                 + "Arraste-o até \"Remover\" para encerrar tudo. Toque longo nele, \"Definir área\" na notificação "
                 + "ou o botão \"Definir / ajustar área agora\" mudam a área.\n\n"
+                + "Na tela de marcação há três botões: Cancelar (vermelho), Limpar área (amarelo, apaga a área salva e deixa marcar outra) e OK (verde).\n\n"
                 + "A marcação da área funciona com a sobreposição permitida (passo 1) ou, sem ela, com a Acessibilidade ativa (passo 3).");
         info.setTextSize(13);
         info.setPadding(0, dp(16), 0, 0);

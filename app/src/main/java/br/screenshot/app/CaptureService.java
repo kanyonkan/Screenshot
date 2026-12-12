@@ -463,6 +463,11 @@ public class CaptureService extends Service {
             }
             float[] init = Prefs.getArea(this, bmp.getWidth() > bmp.getHeight() ? "l" : "p");
             SelectionView v = new SelectionView(this, bmp, init, r -> finishSelection(bmp, r));
+            final String ori = bmp.getWidth() > bmp.getHeight() ? "l" : "p";
+            v.setOnClear(() -> {
+                Prefs.clearArea(this, ori);
+                toast("Área limpa. Marque outra e toque em OK, ou Cancelar.");
+            });
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     w, h,
                     Overlay.type(this),

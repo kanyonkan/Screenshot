@@ -37,16 +37,20 @@ class SelectionView extends View {
     private final Paint hint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint okBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint cancelBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint clearBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint clearText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final RectF okBtn = new RectF();
     private final RectF cancelBtn = new RectF();
+    private final RectF clearBtn = new RectF();
+    private Runnable onClear;
 
     private RectF rect;      // área atual, em coordenadas da view
     private RectF prev;      // área antes de começar a criar outra
     private int mode;        // 0 nada, 1 criar, 2 mover, 3 redimensionar
     private int mask;
     private float lastX, lastY, startX, startY;
-    private int pressed;     // 1 = OK, 2 = Cancelar
+    private int pressed;     // 1 = OK, 2 = Cancelar, 3 = Limpar área
 
     SelectionView(Context c, Bitmap bmp, float[] initial, Listener l) {
         super(c);
@@ -67,7 +71,7 @@ class SelectionView extends View {
         handleStroke.setColor(0xFF2196F3);
         handleStroke.setStrokeWidth(2 * d);
         text.setColor(0xFFFFFFFF);
-        text.setTextSize(16 * d);
+        text.setTextSize(14 * d);
         text.setTextAlign(Paint.Align.CENTER);
         text.setFakeBoldText(true);
         hint.setColor(0xFFFFFFFF);
@@ -76,6 +80,16 @@ class SelectionView extends View {
         hint.setShadowLayer(4 * d, 0, 0, 0xFF000000);
         okBg.setColor(0xFF388E3C);
         cancelBg.setColor(0xFFD32F2F);
+        clearBg.setColor(0xFFFBC02D);
+        clearText.setColor(0xFF212121);
+        clearText.setTextSize(14 * d);
+        clearText.setTextAlign(Paint.Align.CENTER);
+        clearText.setFakeBoldText(true);
+    }
+
+    /** Chamado ao tocar em "Limpar área" (apaga a área salva). */
+    void setOnClear(Runnable r) {
+        onClear = r;
     }
 
     @Override
@@ -112,11 +126,14 @@ class SelectionView extends View {
             }
         }
 
-        cancelBtn.set(16 * d, 48 * d, 136 * d, 96 * d);
-        okBtn.set(w - 136 * d, 48 * d, w - 16 * d, 96 * d);
+        cancelBtn.set(12 * d, 48 * d, 116 * d, 96 * d);
+        okBtn.set(w - 116 * d, 48 * d, w - 12 * d, 96 * d);
+        clearBtn.set(w / 2f - 52 * d, 48 * d, w / 2f + 52 * d, 96 * d);
         okBg.setAlpha(rect == null ? 90 : 255);
         c.drawRoundRect(cancelBtn, 8 * d, 8 * d, cancelBg);
         c.drawRoundRect(okBtn, 8 * d, 8 * d, okBg);
+        c.drawRoundRect(clearBtn, 8 * d, 8 * d, clearBg);
+        c.drawText("Limpar área", clearBtn.centerX(), clearBtn.centerY() + 5 * d, clearText);
         c.drawText("Cancelar", cancelBtn.centerX(), cancelBtn.centerY() + 6 * d, text);
         c.drawText("OK", okBtn.centerX(), okBtn.centerY() + 6 * d, text);
 
@@ -154,6 +171,7 @@ class SelectionView extends View {
             case MotionEvent.ACTION_DOWN:
                 if (okBtn.contains(x, y)) { pressed = 1; return true; }
                 if (cancelBtn.contains(x, y)) { pressed = 2; return true; }
+                if (clearBtn.contains(x, y)) { pressed = 3; return true; }
                 pressed = 0;
                 lastX = x;
                 lastY = y;
@@ -199,7 +217,13 @@ class SelectionView extends View {
                     int p = pressed;
                     pressed = 0;
                     if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                        if (p == 2 && cancelBtn.contains(x, y)) {
+                        if (p == 3 && clearBtn.contains(x, y)) {
+                            rect = null;
+                            prev = null;
+                            mode = 0;
+                            if (onClear != null) onClear.run();
+                            invalidate();
+                        } else if (p == 2 && cancelBtn.contains(x, y)) {
                             listener.onResult(null);
                         } else if (p == 1 && okBtn.contains(x, y) && rect != null) {
                             // bmp == null (gravação): devolve coordenadas da própria view
