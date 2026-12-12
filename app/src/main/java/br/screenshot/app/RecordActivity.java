@@ -249,7 +249,7 @@ public class RecordActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.5 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
+        diag.setText("Versão 2.6 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
                 + "\n\n" + Diag.get(this));
     }
 
@@ -309,7 +309,25 @@ public class RecordActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateStatus();
+        poll.removeCallbacks(pollTask);
+        poll.postDelayed(pollTask, 1000);
     }
+
+    @Override
+    protected void onPause() {
+        poll.removeCallbacks(pollTask);
+        super.onPause();
+    }
+
+    // mantém "Iniciar/Parar" sempre igual ao estado real (ex.: serviço encerrado pelo botão flutuante)
+    private final android.os.Handler poll = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable pollTask = new Runnable() {
+        @Override
+        public void run() {
+            updateStatus();
+            poll.postDelayed(this, 1000);
+        }
+    };
 
     private void updateStatus() {
         boolean active = RecordService.instance != null;
@@ -319,6 +337,9 @@ public class RecordActivity extends Activity {
                         + mark(hasMic()) + " Permissão de áudio\n"
                         + mark(active) + " Gravação ativa");
         btnStart.setText(active ? "Parar" : "Iniciar");
+        if (CaptureService.instance != null) {
+            status.append("\n⚠ Está ativo o botão azul (Screenshot). Arraste-o até \"Remover\" para encerrar.");
+        }
         showLog();
     }
 

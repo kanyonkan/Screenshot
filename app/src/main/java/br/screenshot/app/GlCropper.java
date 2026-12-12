@@ -33,6 +33,19 @@ class GlCropper implements SurfaceTexture.OnFrameAvailableListener {
                     + "precision mediump float;varying vec2 vTex;uniform samplerExternalOES sTex;"
                     + "void main(){gl_FragColor=texture2D(sTex,vTex);}";
 
+    // segundo programa: "tapa" o botão flutuante copiando as bordas vizinhas
+    private static final String VS2 =
+            "attribute vec2 aPos;attribute vec2 aTv;varying vec2 vTv;"
+                    + "void main(){gl_Position=vec4(aPos,0.0,1.0);vTv=aTv;}";
+    private static final String FS2 =
+            "#extension GL_OES_EGL_image_external : require\n"
+                    + "precision mediump float;varying vec2 vTv;uniform samplerExternalOES sTex;"
+                    + "uniform mat4 uMat;uniform float uL;uniform float uR;"
+                    + "void main(){"
+                    + "vec2 a=(uMat*vec4(uL,vTv.y,0.0,1.0)).xy;"
+                    + "vec2 b=(uMat*vec4(uR,vTv.y,0.0,1.0)).xy;"
+                    + "gl_FragColor=mix(texture2D(sTex,a),texture2D(sTex,b),vTv.x);}";
+
     private final Surface outSurface;
     private final int outW, outH, inW, inH;
     private final float[] crop; // esq, topo, dir, base (0..1, origem no topo)
@@ -49,6 +62,13 @@ class GlCropper implements SurfaceTexture.OnFrameAvailableListener {
     private int texId, program, aPos, aTex, uMat, sTex;
     private final float[] texMat = new float[16];
     private FloatBuffer posBuf, texBuf;
+    private int prog2, aPos2, aTv2, uMat2, sTex2, uL2, uR2;
+    private final FloatBuffer pBuf = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final FloatBuffer tBuf = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    /** Retângulos (px da tela: esq, topo, dir, base; vários em sequência) a esconder no vídeo. */
+    private volatile float[] masks;
+
+    void setMasks(float[] m) { masks = m; }
 
     GlCropper(Surface out, int outW, int outH, int inW, int inH, float[] crop) {
         this.outSurface = out;
@@ -131,6 +151,21 @@ class GlCropper implements SurfaceTexture.OnFrameAvailableListener {
         uMat = GLES20.glGetUniformLocation(program, "uMat");
         sTex = GLES20.glGetUniformLocation(program, "sTex");
 
+        int vs2 = compile(GLES20.GL_VERTEX_SHADER, VS2);
+        int fs2 = compile(GLES20.GL_FRAGMENT_SHADER, FS2);
+        prog2 = GLES20.glCreateProgram();
+        GLES20.glAttachShader(prog2, vs2);
+        GLES20.glAttachShader(prog2, fs2);
+        GLES20.glLinkProgram(prog2);
+        GLES20.glGetProgramiv(prog2, GLES20.GL_LINK_STATUS, ok, 0);
+        if (ok[0] == 0) throw new RuntimeException("link2: " + GLES20.glGetProgramInfoLog(prog2));
+        aPos2 = GLES20.glGetAttribLocation(prog2, "aPos");
+        aTv2 = GLES20.glGetAttribLocation(prog2, "aTv");
+        uMat2 = GLES20.glGetUniformLocation(prog2, "uMat");
+        sTex2 = GLES20.glGetUniformLocation(prog2, "sTex");
+        uL2 = GLES20.glGetUniformLocation(prog2, "uL");
+        uR2 = GLES20.glGetUniformLocation(prog2, "uR");
+
         float l = crop[0], t = crop[1], r = crop[2], b = crop[3];
         // ordem: inferior-esq, inferior-dir, superior-esq, superior-dir
         posBuf = buf(new float[]{-1, -1, 1, -1, -1, 1, 1, 1});
@@ -168,9 +203,46 @@ class GlCropper implements SurfaceTexture.OnFrameAvailableListener {
             GLES20.glEnableVertexAttribArray(aTex);
             GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, texBuf);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+            float[] m = masks;
+            if (m != null) {
+                for (int i = 0; i + 3 < m.length; i += 4) drawPatch(m[i], m[i + 1], m[i + 2], m[i + 3]);
+            }
             EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, s.getTimestamp());
             EGL14.eglSwapBuffers(eglDisplay, eglSurface);
         } catch (Exception ignored) { }
+    }
+
+    /** Cobre o retângulo (px da tela) com um degradê entre as bordas esquerda e direita vizinhas. */
+    private void drawPatch(float x0, float y0, float x1, float y1) {
+        x0 = Math.max(0, x0);
+        y0 = Math.max(0, y0);
+        x1 = Math.min(inW, x1);
+        y1 = Math.min(inH, y1);
+        if (x1 <= x0 || y1 <= y0) return;
+        float l = crop[0], t = crop[1], r = crop[2], b = crop[3];
+        float u0 = x0 / inW, u1 = x1 / inW;
+        float vTop = 1f - y0 / inH, vBot = 1f - y1 / inH;
+        float pad = 3f;
+        float uL = Math.max(0f, (x0 - pad) / inW);
+        float uR = Math.min(1f, (x1 + pad) / inW);
+        if (x0 <= pad) uL = uR;
+        if (x1 >= inW - pad) uR = uL;
+        float X0 = (u0 - l) / (r - l) * 2f - 1f, X1 = (u1 - l) / (r - l) * 2f - 1f;
+        float Yb = (vBot - (1f - b)) / (b - t) * 2f - 1f, Yt = (vTop - (1f - b)) / (b - t) * 2f - 1f;
+        pBuf.position(0);
+        pBuf.put(new float[]{X0, Yb, X1, Yb, X0, Yt, X1, Yt}).position(0);
+        tBuf.position(0);
+        tBuf.put(new float[]{0, vBot, 1, vBot, 0, vTop, 1, vTop}).position(0);
+        GLES20.glUseProgram(prog2);
+        GLES20.glUniform1i(sTex2, 0);
+        GLES20.glUniformMatrix4fv(uMat2, 1, false, texMat, 0);
+        GLES20.glUniform1f(uL2, uL);
+        GLES20.glUniform1f(uR2, uR);
+        GLES20.glEnableVertexAttribArray(aPos2);
+        GLES20.glVertexAttribPointer(aPos2, 2, GLES20.GL_FLOAT, false, 0, pBuf);
+        GLES20.glEnableVertexAttribArray(aTv2);
+        GLES20.glVertexAttribPointer(aTv2, 2, GLES20.GL_FLOAT, false, 0, tBuf);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
     /** Para o desenho e libera tudo (espera terminar). */

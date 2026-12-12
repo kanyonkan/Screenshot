@@ -71,6 +71,8 @@ public class CaptureService extends Service {
     private WindowManager.LayoutParams btnLp;
     private SelectionView sel;
     private boolean busy;
+    private RemoveTarget target;
+    private volatile int frameSeq;
 
     private final ImageReader.OnImageAvailableListener listener = r -> {
         Image img = null;
@@ -85,6 +87,7 @@ public class CaptureService extends Service {
         synchronized (lock) {
             if (latest != null) latest.close();
             latest = img;
+            frameSeq++;
         }
     };
 
@@ -313,17 +316,35 @@ public class CaptureService extends Service {
                                 main.removeCallbacks(longPress);
                             }
                             if (moved) {
+                                if (target == null) {
+                                    int[] s = displaySize();
+                                    target = new RemoveTarget(CaptureService.this, wm, s[0], s[1]);
+                                }
+                                target.show();
                                 btnLp.x = (int) (startX + mx);
                                 btnLp.y = (int) (startY + my);
                                 try { wm.updateViewLayout(btn, btnLp); } catch (Exception ignored) { }
+                                btn.setAlpha(target.update(e.getRawX(), e.getRawY()) ? 0.5f : 1f);
                             }
                             return true;
                         case MotionEvent.ACTION_UP:
                             main.removeCallbacks(longPress);
+                            if (target != null && target.isShown()) {
+                                boolean remove = target.isHot();
+                                target.hide();
+                                btn.setAlpha(1f);
+                                if (remove) {
+                                    Diag.log(CaptureService.this, "serviço: encerrado ao arrastar o botão para Remover");
+                                    stopSelf();
+                                    return true;
+                                }
+                            }
                             if (!moved) requestCapture();
                             return true;
                         case MotionEvent.ACTION_CANCEL:
                             main.removeCallbacks(longPress);
+                            if (target != null) target.hide();
+                            btn.setAlpha(1f);
                             return true;
                         default:
                             return true;
@@ -363,8 +384,16 @@ public class CaptureService extends Service {
         busyAt = System.currentTimeMillis();
         forceSelect = force;
         final FloatButtonView b = btn;
+        final int seq0 = frameSeq;
+        final long t0 = android.os.SystemClock.uptimeMillis();
         if (b != null) b.setVisibility(View.INVISIBLE); // não aparecer na imagem
-        main.postDelayed(() -> {
+        final Runnable[] self = new Runnable[1];
+        self[0] = () -> {
+          // espera chegar um quadro novo, já sem o botão (no máximo ~1 s)
+          if (b != null && frameSeq == seq0 && android.os.SystemClock.uptimeMillis() - t0 < 1000) {
+              main.postDelayed(self[0], 40);
+              return;
+          }
           try {
             Bitmap bmp = grab();
             if (b != null && b == btn) b.setVisibility(View.VISIBLE);
@@ -393,7 +422,8 @@ public class CaptureService extends Service {
             Diag.log(this, "ERRO ao capturar: " + Diag.stack(e));
             toast("Erro ao capturar: " + e);
           }
-        }, b != null ? 250 : 30);
+        };
+        main.postDelayed(self[0], b != null ? 250 : 30);
     }
 
     private Bitmap grab() {
@@ -525,6 +555,10 @@ public class CaptureService extends Service {
     @Override
     public void onDestroy() {
         instance = null;
+        if (target != null) {
+            target.hide();
+            target = null;
+        }
         if (wm != null) {
             if (btn != null) {
                 try { wm.removeView(btn); } catch (Exception ignored) { }

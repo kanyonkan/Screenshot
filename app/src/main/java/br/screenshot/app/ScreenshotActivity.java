@@ -91,7 +91,7 @@ public class ScreenshotActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.5 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
+        diag.setText("Versão 2.6 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
                 + "\n\n" + Diag.get(this));
     }
 
@@ -291,7 +291,25 @@ public class ScreenshotActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateStatus();
+        poll.removeCallbacks(pollTask);
+        poll.postDelayed(pollTask, 1000);
     }
+
+    @Override
+    protected void onPause() {
+        poll.removeCallbacks(pollTask);
+        super.onPause();
+    }
+
+    // mantém "Iniciar/Parar" sempre igual ao estado real (ex.: serviço encerrado pelo botão flutuante)
+    private final android.os.Handler poll = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable pollTask = new Runnable() {
+        @Override
+        public void run() {
+            updateStatus();
+            poll.postDelayed(this, 1000);
+        }
+    };
 
     private void updateStatus() {
         boolean active = CaptureService.instance != null;
@@ -301,6 +319,9 @@ public class ScreenshotActivity extends Activity {
                         + mark(hasAccessibility()) + " Volume+ (Acessibilidade)\n"
                         + mark(active) + " Captura ativa");
         btnStart.setText(active ? "Parar" : "Iniciar");
+        if (RecordService.instance != null) {
+            status.append("\n⚠ Está ativo o botão vermelho (Record). Arraste-o até \"Remover\" para encerrar.");
+        }
         showLog();
     }
 
