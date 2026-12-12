@@ -91,7 +91,7 @@ public class ScreenshotActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.6 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
+        diag.setText("Versão 2.7 | Serviço: " + (CaptureService.instance != null ? "ativo" : "parado")
                 + "\n\n" + Diag.get(this));
     }
 
@@ -128,7 +128,7 @@ public class ScreenshotActivity extends Activity {
         status.setPadding(0, dp(12), 0, dp(12));
         root.addView(status);
 
-        addButton(root, "1. Permitir botão flutuante (sobreposição)", v -> {
+        addButton(root, "1. (Opcional) Permitir botão flutuante (sobreposição)", v -> {
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName())));
         });
@@ -205,12 +205,19 @@ public class ScreenshotActivity extends Activity {
 
         TextView info = new TextView(this);
         info.setText("As imagens são salvas em ScreenRecord/Screenshot, no armazenamento principal.\n\n"
-                + "Ao iniciar, o Android pede permissão para gravar a tela: escolha \"Tela inteira\" "
-                + "(Android 14 ou superior) e toque em Iniciar agora.\n\n"
-                + "No modo área, o primeiro toque abre a marcação: arraste o dedo, ajuste pelos cantos e bordas "
-                + "e toque em OK. Depois disso, cada toque captura sempre essa área. Para mudar: toque longo no "
-                + "botão flutuante, \"Definir área\" na notificação ou o botão \"Definir / ajustar área agora\".\n\n"
-                + "Com a captura ativa e o volume+ habilitado, esse botão deixa de aumentar o volume.");
+                + "COMO USAR SÓ COM O VOLUME+ (sem botão flutuante e sem sobreposição):\n"
+                + "1) Faça os passos 2 e 3 (arquivos e Acessibilidade).\n"
+                + "2) Desmarque \"Mostrar botão flutuante\" e deixe \"Capturar com o botão de volume+\" marcado.\n"
+                + "3) Toque em Iniciar. O Android pede permissão para gravar a tela: escolha \"Tela inteira\" "
+                + "(Android 14 ou superior). Nada é capturado ainda.\n"
+                + "4) Para capturar só uma área: escolha \"Área da tela\" e toque em \"Definir / ajustar área agora\" "
+                + "(ou, na primeira vez, aperte volume+): arraste o dedo, ajuste pelos cantos e bordas e toque em OK. "
+                + "A área fica salva.\n"
+                + "5) Cada vez que apertar volume+, um screenshot é salvo. Com o serviço ativo, o volume+ deixa de aumentar o volume.\n\n"
+                + "Se preferir o botão flutuante azul: cada toque nele captura. Ele some da imagem salva. "
+                + "Arraste-o até \"Remover\" para encerrar tudo. Toque longo nele, \"Definir área\" na notificação "
+                + "ou o botão \"Definir / ajustar área agora\" mudam a área.\n\n"
+                + "A marcação da área funciona com a sobreposição permitida (passo 1) ou, sem ela, com a Acessibilidade ativa (passo 3).");
         info.setTextSize(13);
         info.setPadding(0, dp(16), 0, 0);
         root.addView(info);
@@ -255,10 +262,6 @@ public class ScreenshotActivity extends Activity {
         if (CaptureService.instance != null) {
             stopService(new Intent(this, CaptureService.class));
             btnStart.postDelayed(this::updateStatus, 400);
-            return;
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Falta o passo 1 (sobreposição)", Toast.LENGTH_LONG).show();
             return;
         }
         if (!hasFiles()) {
@@ -314,7 +317,7 @@ public class ScreenshotActivity extends Activity {
     private void updateStatus() {
         boolean active = CaptureService.instance != null;
         status.setText(
-                mark(Settings.canDrawOverlays(this)) + " Sobreposição (botão flutuante)\n"
+                mark(Settings.canDrawOverlays(this)) + " Sobreposição (opcional: botão flutuante)\n"
                         + mark(hasFiles()) + " Acesso aos arquivos\n"
                         + mark(hasAccessibility()) + " Volume+ (Acessibilidade)\n"
                         + mark(active) + " Captura ativa");

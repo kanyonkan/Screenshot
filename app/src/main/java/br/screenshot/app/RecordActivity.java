@@ -12,6 +12,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -67,7 +68,7 @@ public class RecordActivity extends Activity {
         status.setPadding(0, dp(12), 0, dp(12));
         root.addView(status);
 
-        addButton(root, "1. Permitir botão flutuante (sobreposição)", v ->
+        addButton(root, "1. (Opcional) Permitir botão flutuante (sobreposição)", v ->
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:" + getPackageName()))));
 
@@ -90,6 +91,11 @@ public class RecordActivity extends Activity {
             } catch (Exception e) {
                 startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             }
+        });
+
+        addButton(root, "5. Ativar volume+ (Acessibilidade)", v -> {
+            Toast.makeText(this, "Procure por \"ScreenRecord\" e ative", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         });
 
         TextView modeLabel = new TextView(this);
@@ -153,18 +159,41 @@ public class RecordActivity extends Activity {
             v.postDelayed(s::redefineArea, 700);
         });
 
+        CheckBox cbFloat = new CheckBox(this);
+        cbFloat.setText("Mostrar botão flutuante");
+        cbFloat.setChecked(Prefs.recFloatBtn(this));
+        cbFloat.setOnCheckedChangeListener((b, on) -> {
+            Prefs.setRecFloatBtn(this, on);
+            RecordService s2 = RecordService.instance;
+            if (s2 != null) s2.refresh();
+        });
+        root.addView(cbFloat);
+
+        CheckBox cbVol = new CheckBox(this);
+        cbVol.setText("Gravar / parar com o botão de volume+");
+        cbVol.setChecked(Prefs.recVolKey(this));
+        cbVol.setOnCheckedChangeListener((b, on) -> Prefs.setRecVolKey(this, on));
+        root.addView(cbVol);
+
         btnStart = addButton(root, "Iniciar", v -> toggle());
 
         TextView info = new TextView(this);
         info.setText("Os vídeos (mp4) são salvos em ScreenRecord/Record, no armazenamento principal.\n\n"
-                + "Ao iniciar, o Android pede permissão para gravar a tela: escolha \"Tela inteira\" "
-                + "(Android 14 ou superior).\n\n"
-                + "Depois de iniciar aparece um botão flutuante vermelho: toque nele para começar a gravar "
-                + "e toque de novo (quadrado) para parar e salvar. Também dá para usar Gravar/Parar na notificação.\n\n"
-                + "No modo área, o primeiro toque abre a marcação: arraste o dedo, ajuste pelos cantos e bordas "
-                + "e toque em OK. Depois, cada gravação usa essa área. Para mudar: toque longo no botão, "
-                + "\"Definir área\" na notificação ou o botão acima. Em modo tela inteira o botão aparece no vídeo; "
-                + "arraste-o para um canto ou use a notificação.\n\n"
+                + "COMO USAR SÓ COM O VOLUME+ (sem botão flutuante e sem sobreposição):\n"
+                + "1) Faça os passos 2 e 5 (arquivos e Acessibilidade) e, se usar áudio, o 3.\n"
+                + "2) Desmarque \"Mostrar botão flutuante\" e deixe \"Gravar / parar com o botão de volume+\" marcado.\n"
+                + "3) Toque em Iniciar. O Android pede permissão para gravar a tela: escolha \"Tela inteira\" "
+                + "(Android 14 ou superior). Nada é gravado ainda.\n"
+                + "4) Para gravar só uma área: escolha \"Área da tela\" e toque em \"Definir / ajustar área agora\" "
+                + "(ou, na primeira vez, aperte volume+): arraste o dedo, ajuste pelos cantos e bordas e toque em OK. "
+                + "A área fica salva.\n"
+                + "5) Aperte volume+ para começar a gravar e aperte de novo para parar e salvar. "
+                + "Com o serviço ativo, o volume+ deixa de aumentar o volume.\n\n"
+                + "Se preferir o botão flutuante vermelho: toque nele para gravar e de novo (quadrado) para parar. "
+                + "Arraste-o até \"Remover\" para encerrar tudo. Ele pode aparecer no vídeo; "
+                + "para isso não acontecer, use o volume+ sem botão. Também dá para usar Gravar/Parar na notificação.\n\n"
+                + "A marcação da área funciona com a sobreposição permitida (passo 1) ou, sem ela, com a Acessibilidade ativa (passo 5). "
+                + "Para mudar a área depois: toque longo no botão, \"Definir área\" na notificação ou o botão acima.\n\n"
                 + "Áudio interno grava o som que o celular toca (vídeos, músicas, jogos); alguns apps bloqueiam essa "
                 + "captura e ligações não são gravadas. Microfone grava o som do ambiente. Interno + Microfone mistura os dois (por exemplo, o som do vídeo e a sua voz). "
                 + "Ambos pedem a permissão de áudio do passo 3. Os controles de volume (0 a 200%) valem na próxima gravação.");
@@ -222,6 +251,11 @@ public class RecordActivity extends Activity {
         root.addView(sb);
     }
 
+    private boolean hasAccessibility() {
+        String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return s != null && s.contains(getPackageName()) && s.contains("ShotAccessibility");
+    }
+
     private boolean hasFiles() {
         if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
         return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
@@ -249,7 +283,7 @@ public class RecordActivity extends Activity {
 
     private void showLog() {
         if (diag == null) return;
-        diag.setText("Versão 2.6 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
+        diag.setText("Versão 2.7 | Gravação: " + (RecordService.instance != null ? "ativa" : "parada")
                 + "\n\n" + Diag.get(this));
     }
 
@@ -257,10 +291,6 @@ public class RecordActivity extends Activity {
         if (RecordService.instance != null) {
             stopService(new Intent(this, RecordService.class));
             btnStart.postDelayed(this::updateStatus, 500);
-            return;
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Falta o passo 1 (sobreposição)", Toast.LENGTH_LONG).show();
             return;
         }
         if (!hasFiles()) {
@@ -332,9 +362,10 @@ public class RecordActivity extends Activity {
     private void updateStatus() {
         boolean active = RecordService.instance != null;
         status.setText(
-                mark(Settings.canDrawOverlays(this)) + " Sobreposição (botão flutuante)\n"
+                mark(Settings.canDrawOverlays(this)) + " Sobreposição (opcional: botão flutuante)\n"
                         + mark(hasFiles()) + " Acesso aos arquivos\n"
                         + mark(hasMic()) + " Permissão de áudio\n"
+                        + mark(hasAccessibility()) + " Volume+ (Acessibilidade)\n"
                         + mark(active) + " Gravação ativa");
         btnStart.setText(active ? "Parar" : "Iniciar");
         if (CaptureService.instance != null) {

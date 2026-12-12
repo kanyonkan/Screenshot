@@ -142,7 +142,7 @@ public class CaptureService extends Service {
         instance = this;
         Diag.log(this, "serviço: projeção OK, ativo");
         refresh();
-        toast("Captura ativa");
+        toast(Prefs.volKey(this) ? "Captura ativa. Use o volume+ para capturar." : "Captura ativa");
         return START_NOT_STICKY;
     }
 
@@ -172,7 +172,7 @@ public class CaptureService extends Service {
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setContentTitle("Screenshot ativo")
-                .setContentText("Toque em Capturar ou use o botão flutuante / volume+")
+                .setContentText("Use o volume+, o botão flutuante ou Capturar")
                 .setContentIntent(openPi)
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(
@@ -198,7 +198,7 @@ public class CaptureService extends Service {
     }
 
     private void setup(int code, Intent data) {
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        wm = Overlay.wm(this);
         Prefs.migrate(this);
         ht = new HandlerThread("shot-bg");
         ht.start();
@@ -260,14 +260,20 @@ public class CaptureService extends Service {
     /** Mostra ou esconde o botão flutuante conforme a configuração. */
     void refresh() {
         main.post(() -> {
-            if (wm == null) return;
             if (Prefs.floatBtn(this)) {
-                if (btn == null) addButton();
+                if (btn == null && ensureWm()) addButton();
             } else if (btn != null) {
                 try { wm.removeView(btn); } catch (Exception ignored) { }
                 btn = null;
             }
         });
+    }
+
+    /** Janela por cima dos apps: sobreposição ou, sem ela, Acessibilidade. */
+    private boolean ensureWm() {
+        WindowManager w0 = Overlay.wm(this);
+        if (w0 != null) wm = w0;
+        return w0 != null;
     }
 
     private float dp(float v) {
@@ -279,7 +285,7 @@ public class CaptureService extends Service {
             btn = new FloatButtonView(this);
             int size = (int) dp(52);
             btnLp = new WindowManager.LayoutParams(size, size,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    Overlay.type(this),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -356,7 +362,6 @@ public class CaptureService extends Service {
         } catch (Exception e) {
             Diag.log(this, "ERRO botão flutuante: " + Diag.stack(e));
             btn = null;
-            toast("Não foi possível mostrar o botão flutuante (permissão de sobreposição?)");
         }
     }
 
@@ -450,11 +455,17 @@ public class CaptureService extends Service {
 
     private void showSelector(Bitmap bmp) {
         try {
+            if (!ensureWm()) {
+                bmp.recycle();
+                busy = false;
+                toast("Para marcar a área, permita a sobreposição ou ative a Acessibilidade (volume+)");
+                return;
+            }
             float[] init = Prefs.getArea(this, bmp.getWidth() > bmp.getHeight() ? "l" : "p");
             SelectionView v = new SelectionView(this, bmp, init, r -> finishSelection(bmp, r));
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     w, h,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    Overlay.type(this),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT);

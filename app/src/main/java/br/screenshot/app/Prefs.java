@@ -59,6 +59,12 @@ final class Prefs {
     static boolean floatBtn(Context c) { return sp(c).getBoolean("float", true); }
     static void setFloatBtn(Context c, boolean v) { sp(c).edit().putBoolean("float", v).apply(); }
 
+    static boolean recFloatBtn(Context c) { return sp(c).getBoolean("rec_float", true); }
+    static void setRecFloatBtn(Context c, boolean v) { sp(c).edit().putBoolean("rec_float", v).apply(); }
+
+    static boolean recVolKey(Context c) { return sp(c).getBoolean("rec_vol", true); }
+    static void setRecVolKey(Context c, boolean v) { sp(c).edit().putBoolean("rec_vol", v).apply(); }
+
     static boolean volKey(Context c) { return sp(c).getBoolean("vol", true); }
     static void setVolKey(Context c, boolean v) { sp(c).edit().putBoolean("vol", v).apply(); }
 }

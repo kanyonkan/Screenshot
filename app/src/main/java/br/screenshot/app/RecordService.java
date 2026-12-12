@@ -61,7 +61,6 @@ public class RecordService extends Service {
     private WindowManager.LayoutParams btnLp;
     private SelectionView sel;
     private RemoveTarget target;
-    private int offX, offY; // diferença entre a posição da janela e a da tela
 
     private ScreenRecorder recorder;
     private GlCropper gl;
@@ -130,7 +129,7 @@ public class RecordService extends Service {
         instance = this;
         Diag.log(this, "gravação: projeção OK, ativo");
         refresh();
-        toast("Gravação pronta. Toque no botão vermelho.");
+        toast(Prefs.recVolKey(this) ? "Gravação pronta. Use o volume+ para gravar e parar." : "Gravação pronta. Toque no botão vermelho.");
         return START_NOT_STICKY;
     }
 
@@ -155,8 +154,8 @@ public class RecordService extends Service {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setContentTitle(recording ? "Gravando a tela…" : "Gravação de tela pronta")
-                .setContentText(recording ? "Toque em Parar para salvar o vídeo"
-                        : "Toque no botão vermelho ou em Gravar")
+                .setContentText(recording ? "Volume+ ou Parar salva o vídeo"
+                        : "Volume+, botão vermelho ou Gravar")
                 .setContentIntent(openPi)
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(
@@ -198,7 +197,7 @@ public class RecordService extends Service {
     }
 
     private void setup(int code, Intent data) {
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        wm = Overlay.wm(this);
         MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
         projection = mpm.getMediaProjection(code, data);
         projection.registerCallback(new MediaProjection.Callback() {
@@ -223,9 +222,20 @@ public class RecordService extends Service {
 
     void refresh() {
         main.post(() -> {
-            if (wm == null) return;
-            if (btn == null) addButton();
+            if (Prefs.recFloatBtn(this)) {
+                if (btn == null && ensureWm()) addButton();
+            } else if (btn != null) {
+                try { wm.removeView(btn); } catch (Exception ignored) { }
+                btn = null;
+            }
         });
+    }
+
+    /** Janela por cima dos apps: sobreposição ou, sem ela, Acessibilidade. */
+    private boolean ensureWm() {
+        WindowManager w0 = Overlay.wm(this);
+        if (w0 != null) wm = w0;
+        return w0 != null;
     }
 
     private float dp(float v) {
@@ -238,7 +248,7 @@ public class RecordService extends Service {
             btn.setRecording(recording);
             int size = (int) dp(52);
             btnLp = new WindowManager.LayoutParams(size, size,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    Overlay.type(this),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -279,15 +289,11 @@ public class RecordService extends Service {
                                     int[] s = displaySize();
                                     target = new RemoveTarget(RecordService.this, wm, s[0], s[1]);
                                 }
-                                if (!target.isShown()) {
-                                    target.show();
-                                    updateMasks();
-                                }
+                                target.show();
                                 btnLp.x = (int) (startX + mx);
                                 btnLp.y = (int) (startY + my);
                                 try { wm.updateViewLayout(btn, btnLp); } catch (Exception ignored) { }
                                 btn.setAlpha(target.update(e.getRawX(), e.getRawY()) ? 0.5f : 1f);
-                                updateMasks();
                             }
                             return true;
                         case MotionEvent.ACTION_UP:
@@ -296,7 +302,6 @@ public class RecordService extends Service {
                                 boolean remove = target.isHot();
                                 target.hide();
                                 btn.setAlpha(1f);
-                                updateMasks();
                                 if (remove) {
                                     Diag.log(RecordService.this, "gravação: encerrada ao arrastar o botão para Remover");
                                     stopSelf();
@@ -309,7 +314,6 @@ public class RecordService extends Service {
                             main.removeCallbacks(longPress);
                             if (target != null) target.hide();
                             btn.setAlpha(1f);
-                            updateMasks();
                             return true;
                         default:
                             return true;
@@ -317,39 +321,11 @@ public class RecordService extends Service {
                 }
             });
             wm.addView(btn, btnLp);
-            btn.post(() -> {
-                if (btn == null) return;
-                int[] loc = new int[2];
-                btn.getLocationOnScreen(loc);
-                offX = loc[0] - btnLp.x;
-                offY = loc[1] - btnLp.y;
-                updateMasks();
-            });
             Diag.log(this, "gravação: botão flutuante adicionado");
         } catch (Exception e) {
             Diag.log(this, "ERRO gravação botão flutuante: " + Diag.stack(e));
             btn = null;
-            toast("Não foi possível mostrar o botão flutuante (permissão de sobreposição?)");
         }
-    }
-
-    /** Informa ao gravador onde estão o botão (e o alvo Remover) para não aparecerem no vídeo. */
-    private void updateMasks() {
-        GlCropper g = gl;
-        if (g == null) return;
-        float pad = dp(6);
-        java.util.ArrayList<float[]> l = new java.util.ArrayList<>();
-        if (btn != null && btnLp != null) {
-            float x = btnLp.x + offX, y = btnLp.y + offY;
-            l.add(new float[]{x - pad, y - pad, x + btnLp.width + pad, y + btnLp.height + pad});
-        }
-        if (target != null && target.isShown()) {
-            float[] r = target.rect();
-            l.add(new float[]{r[0] + offX - pad, r[1] + offY - pad, r[2] + offX + pad, r[3] + offY + pad});
-        }
-        float[] m = new float[l.size() * 4];
-        for (int i = 0; i < l.size(); i++) System.arraycopy(l.get(i), 0, m, i * 4, 4);
-        g.setMasks(m);
     }
 
     // ------------------------------------------------------------ fluxo
@@ -432,26 +408,14 @@ public class RecordService extends Service {
             Surface rs = rec.prepare();
             rec.start();
 
-            // Sempre passa pelo OpenGL: assim o botão flutuante é "apagado" do vídeo.
-            Surface in = null;
-            try {
-                gl = new GlCropper(rs, ow, oh, w, h, cr);
-                in = gl.start();
-            } catch (Exception ge) {
-                Diag.log(this, "gravação: OpenGL falhou (" + ge + ")");
-                if (gl != null) {
-                    gl.release();
-                    gl = null;
-                }
-                if (crop != null) throw ge;
-            }
-            if (in != null) {
-                vd.resize(w, h, dpi);
-                vd.setSurface(in);
-                updateMasks();
-            } else {
+            if (crop == null) {
                 vd.resize(ow, oh, dpi);
                 vd.setSurface(rs);
+            } else {
+                gl = new GlCropper(rs, ow, oh, w, h, cr);
+                Surface in = gl.start();
+                vd.resize(w, h, dpi);
+                vd.setSurface(in);
             }
             recording = true;
             if (btn != null) btn.setRecording(true);
@@ -523,6 +487,10 @@ public class RecordService extends Service {
 
     private void showSelector() {
         try {
+            if (!ensureWm()) {
+                toast("Para marcar a área, permita a sobreposição ou ative a Acessibilidade (volume+)");
+                return;
+            }
             int[] s = displaySize();
             w = s[0];
             h = s[1];
@@ -531,7 +499,7 @@ public class RecordService extends Service {
             SelectionView v = new SelectionView(this, null, init, this::finishSelection);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     w, h,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    Overlay.type(this),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,

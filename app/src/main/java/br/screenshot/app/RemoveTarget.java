@@ -18,9 +18,11 @@ class RemoveTarget {
     private View view;
     private WindowManager.LayoutParams lp;
     private boolean hot;
+    private final int type;
 
     RemoveTarget(Context c, WindowManager wm, int screenW, int screenH) {
         this.wm = wm;
+        this.type = Overlay.type(c);
         this.sw = screenW;
         this.sh = screenH;
         this.d = c.getResources().getDisplayMetrics().density;
@@ -54,7 +56,7 @@ class RemoveTarget {
         if (lp != null) return;
         try {
             lp = new WindowManager.LayoutParams(size, size,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
